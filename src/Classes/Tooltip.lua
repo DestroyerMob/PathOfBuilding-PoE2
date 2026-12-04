@@ -84,35 +84,8 @@ local function getSeparatorImage(rarity)
 	return getCachedImage(tooltipAssetCache.separator, rarity, path)
 end
 
-local skillAssetMap
-local missingSkillAssets = { }
 local function getSkillAssetByName(name)
-	if not name or not data.skillAssets then
-		return nil
-	end
-	if not skillAssetMap then
-		skillAssetMap = { }
-		for file, fileInfo in pairs(data.skillAssets.ddsCoords or { }) do
-			local assetData = { }
-			assetData.handle = NewImageHandle()
-			assetData.handle:Load("Data/Skills/" .. file, "CLAMP")
-			assetData.width, assetData.height = assetData.handle:ImageSize()
-			for assetName, positionData in pairs(fileInfo) do
-				local asset = {
-					found = assetData.width > 0,
-					handle = assetData.handle,
-					width = assetData.width,
-					height = assetData.height,
-				}
-				skillAssetMap[assetName] = applyDDSCoords(asset, positionData, assetData.width, assetData.height)
-			end
-		end
-	end
-	if not skillAssetMap[name] and not missingSkillAssets[name] then
-		missingSkillAssets[name] = true
-		ConPrintf("missing skill asset with name " .. name)
-	end
-	return skillAssetMap[name]
+	return getSkillAsset(name)
 end
 
 ---@class Tooltip
@@ -820,5 +793,6 @@ function TooltipClass:Draw(x, y, w, h, viewPort)
 			yPos = yPos + childH
 		end
 	end
-	return ttW, ttH
+	-- Also returns where the tooltip was drawn and its full drawn size, for callers that draw controls on it
+	return ttW, ttH, ttX, ttY, totalDrawWidth, maxColumnHeight
 end

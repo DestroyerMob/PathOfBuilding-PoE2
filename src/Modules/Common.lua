@@ -1146,3 +1146,40 @@ function applyDDSCoords(asset, coords, sheetWidth, sheetHeight)
 	end
 	return asset
 end
+
+-- Skill gem art (gem icons and tooltip illustrations), loaded once on first use and shared by every caller
+local skillAssetMap
+local missingSkillAssets = { }
+
+-- Looks up a skill gem image by its icon path or granted effect id
+---@param name string?
+---@param quiet boolean? don't log a missing asset to the console
+---@return any? asset The asset for DrawImage(asset.handle, x, y, w, h, unpack(asset)), or nil if there is none
+function getSkillAsset(name, quiet)
+	if not name or not data.skillAssets then
+		return nil
+	end
+	if not skillAssetMap then
+		skillAssetMap = { }
+		for file, fileInfo in pairs(data.skillAssets.ddsCoords or { }) do
+			local assetData = { }
+			assetData.handle = NewImageHandle()
+			assetData.handle:Load("Data/Skills/" .. file, "CLAMP")
+			assetData.width, assetData.height = assetData.handle:ImageSize()
+			for assetName, positionData in pairs(fileInfo) do
+				local asset = {
+					found = assetData.width > 0,
+					handle = assetData.handle,
+					width = assetData.width,
+					height = assetData.height,
+				}
+				skillAssetMap[assetName] = applyDDSCoords(asset, positionData, assetData.width, assetData.height)
+			end
+		end
+	end
+	if not skillAssetMap[name] and not missingSkillAssets[name] and not quiet then
+		missingSkillAssets[name] = true
+		ConPrintf("missing skill asset with name " .. name)
+	end
+	return skillAssetMap[name]
+end

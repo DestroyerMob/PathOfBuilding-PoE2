@@ -18,6 +18,7 @@ Ctrl + 4	Jump to calcs tab
 Ctrl + 5	Jump to config tab
 Ctrl + 6	Jump to notes tab
 Ctrl + 7	Jump to party tab
+Ctrl + 8	Jump to compare tab
 Ctrl + I	Jump to import tab
 Ctrl + A	Select all
 Ctrl + C	Copy
@@ -152,7 +153,7 @@ Loadouts can be selected from the dropdown in the top middle of the screen. Sele
     3) If there is only one set for a set type (except passive tree), e.g. "Default" config set, it will be assigned to all existing loadouts.
 
 The "New Loadout" option allows the user to create all four sets from a single popup for convenience.
-The "Sync" option is a backup option to force the UI to update in case the user has changed this data behind the scenes.
+The "Refresh loadout list" option is a backup option to force the UI to update in case the user has changed this data behind the scenes.
 
 
 ---[Party Tab]

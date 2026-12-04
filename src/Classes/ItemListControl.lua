@@ -88,7 +88,8 @@ function ItemListClass:UpdateLoadoutList()
 	local build = self.itemsTab.build
 	if build and build.controls and build.controls.buildLoadouts then
 		for _, val in ipairs(build.controls.buildLoadouts.list) do
-			if val ~= "No Loadouts" and val ~= "^7^7Loadouts:" and val ~= "^7^7-----" and val ~= "^7^7Manage" and val ~= "^7^7Sync" and val ~= "^7^7Help >>" and not listValues[val] then
+			-- Skip the dropdown's header and action entries, which all start with "^7^7"
+			if val ~= "No Loadouts" and not val:find("^%^7%^7") and not listValues[val] then
 				t_insert(list, val)
 				listValues[val] = true
 			end

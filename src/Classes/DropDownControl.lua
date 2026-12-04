@@ -330,6 +330,16 @@ function DropDownClass:Draw(viewPort, noTooltip)
 		end
 	end
 	SetViewport(x + 2, y + 2, width - height, lineHeight)
+	-- Optional dimmed caption in front of the selected value, saying what the dropdown picks
+	local prefixWidth = 0
+	if self.prefixLabel and not self:IsSearchActive() then
+		local textColor = enabled and 1 or 0.66
+		SetDrawColor(0.5, 0.5, 0.5)
+		DrawString(0, 0, "LEFT", lineHeight, "VAR", self.prefixLabel)
+		prefixWidth = DrawStringWidth(lineHeight, "VAR", self.prefixLabel) + 6
+		SetDrawColor(textColor, textColor, textColor)
+		SetViewport(x + 2 + prefixWidth, y + 2, width - height - prefixWidth, lineHeight)
+	end
 	DrawString(0, 0, "LEFT", lineHeight, "VAR", selLabel or "")
 	if selStrikethrough then
 		drawStrikethrough(selLabel, 0, lineHeight)
@@ -338,7 +348,7 @@ function DropDownClass:Draw(viewPort, noTooltip)
 	end
 	if selDetail ~= nil then
 		local dx = DrawStringWidth(lineHeight, "VAR", selDetail)
-		DrawString(width - dx - 22, 0, "LEFT", lineHeight, "VAR", selDetail)
+		DrawString(width - dx - 22 - prefixWidth, 0, "LEFT", lineHeight, "VAR", selDetail)
 	end
 	SetViewport()
 

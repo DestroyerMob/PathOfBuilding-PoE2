@@ -56,6 +56,8 @@ function main:Init()
 	self.modes["BUILD"] = LoadModule("Modules/Build")
 
 	self.popups = { }
+	-- Hover tooltips that can be held open with Alt and pinned to the screen
+	self.pinBoard = new("TooltipPinBoard"):TooltipPinBoard()
 	self.sharedItemList = { }
 	self.sharedItemSetList = { }
 	self.gameAccounts = { }
@@ -386,6 +388,8 @@ function main:OnFrame()
 		end
 		self.mode = self.newMode
 		self.newMode = nil
+		-- Pinned tooltips belong to the build they came from
+		self.pinBoard:Clear()
 		self:CallMode("Init", unpack(self.newModeArgs))
 		if self.newModeChangeToTree then
 			self.modes[self.mode].viewMode = "TREE"
@@ -395,6 +399,7 @@ function main:OnFrame()
 
 	self.viewPort = { x = 0, y = 0, width = self.screenW, height = self.screenH }
 
+	self.pinBoard:ProcessInput(self.inputEvents)
 	if self.popups[1] then
 		self.popups[1]:ProcessInput(self.inputEvents, self.viewPort)
 		wipeTable(self.inputEvents)
@@ -470,6 +475,10 @@ function main:OnFrame()
 		self.popups[1]:Draw(self.viewPort)
 		SetDrawLayer(0)
 	end
+
+	SetDrawLayer(15)
+	self.pinBoard:Draw(self.viewPort)
+	SetDrawLayer(0)
 
 	if self.showDragText then
 		local cursorX, cursorY = GetCursorPos()

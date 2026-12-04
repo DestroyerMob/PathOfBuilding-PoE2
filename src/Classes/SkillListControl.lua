@@ -6,6 +6,16 @@
 local ipairs = ipairs
 local t_insert = table.insert
 local t_remove = table.remove
+local m_floor = math.floor
+
+-- Card layout for each socket group: the active skill's icon in the in-game skill frame,
+-- the group label beside it, and a row of sockets for the support gems underneath
+local ROW_HEIGHT = 36
+local ICON_SIZE = 30
+local LABEL_HEIGHT = 16
+local SOCKET_SIZE = 13
+local SOCKET_GAP = 3
+local iconFrame = NewImageHandle()
 local slot_map = {
 	["Weapon 1"] 		= { icon = NewImageHandle(), path = "Assets/icon_weapon.png" },
 	["Weapon 2"] 		= { icon = NewImageHandle(), path = "Assets/icon_weapon_2.png" },
@@ -33,7 +43,7 @@ local SkillListClass = newClass("SkillListControl", "ListControl")
 ---@param rect Rect?
 ---@param skillsTab SkillsTab
 function SkillListClass:SkillListControl(anchor, rect, skillsTab)
-	self:ListControl(anchor, rect, 16, "VERTICAL", true, skillsTab.socketGroupList)
+	self:ListControl(anchor, rect, ROW_HEIGHT, "VERTICAL", true, skillsTab.socketGroupList)
 	self.skillsTab = skillsTab
 	self.label = "^7Socket Groups:"
 	self.controls.delete = new("ButtonControl"):ButtonControl({ "BOTTOMRIGHT", self, "TOPRIGHT" }, { 0, -2, 60, 18 }, "Delete", function()
@@ -72,7 +82,107 @@ function SkillListClass:SkillListControl(anchor, rect, skillsTab)
 	for k, x in pairs(slot_map) do
 		x.icon:Load(x.path)
 	end
+	iconFrame:Load("Assets/skillpanelskilliconframe.png", "CLAMP")
 	return self
+end
+
+local function getGrantedEffect(gemInstance)
+	return gemInstance.gemData and gemInstance.gemData.grantedEffect or gemInstance.grantedEffect
+end
+
+-- Attribute colour of a gem (red, green or blue), as an {r, g, b} table
+local function getGemColour(grantedEffect)
+	local code = grantedEffect and data.skillColorMap[grantedEffect.color] or colorCodes.NORMAL
+	return hexToRGB(code) or { 0.8, 0.8, 0.8 }
+end
+
+-- Shortens text with "..." so that it fits in the given width
+local function fitText(text, height, width)
+	if DrawStringWidth(height, "VAR", text) <= width then
+		return text
+	end
+	local clipIndex = DrawStringCursorIndex(height, "VAR", text, width - DrawStringWidth(height, "VAR", "..."), 0)
+	return text:sub(1, clipIndex - 1) .. "..."
+end
+
+-- Draws one support gem as a socket: its own icon where the game data has one, otherwise a gem in its attribute colour
+local function drawSupportSocket(x, y, grantedEffect, enabled)
+	local alpha = enabled and 1 or 0.35
+	SetDrawColor(0.45, 0.45, 0.45, alpha)
+	DrawImage(nil, x, y, SOCKET_SIZE, SOCKET_SIZE)
+	SetDrawColor(0, 0, 0)
+	DrawImage(nil, x + 1, y + 1, SOCKET_SIZE - 2, SOCKET_SIZE - 2)
+	local icon = grantedEffect and grantedEffect.icon and getSkillAsset(grantedEffect.icon, true)
+	if icon then
+		SetDrawColor(1, 1, 1, alpha)
+		DrawImage(icon.handle, x + 1, y + 1, SOCKET_SIZE - 2, SOCKET_SIZE - 2, unpack(icon))
+	else
+		local colour = getGemColour(grantedEffect)
+		SetDrawColor(colour[1], colour[2], colour[3], alpha)
+		local centre = SOCKET_SIZE / 2
+		local radius = SOCKET_SIZE / 2 - 2
+		DrawImageQuad(nil, x + centre, y + centre - radius, x + centre + radius, y + centre, x + centre, y + centre + radius, x + centre - radius, y + centre)
+	end
+end
+
+function SkillListClass:DrawRowContent(column, index, socketGroup, x, y, width, height)
+	if column ~= 1 then
+		return
+	end
+	local activeEffect, supports = nil, { }
+	for _, gemInstance in ipairs(socketGroup.gemList) do
+		local grantedEffect = getGrantedEffect(gemInstance)
+		if grantedEffect and grantedEffect.support then
+			t_insert(supports, { grantedEffect = grantedEffect, enabled = gemInstance.enabled })
+		elseif grantedEffect and not activeEffect then
+			activeEffect = grantedEffect
+		end
+	end
+	local groupEnabled = socketGroup.enabled
+
+	-- Active skill icon in the in-game skill frame
+	local iconX, iconY = x + 2, y + m_floor((height - ICON_SIZE) / 2)
+	SetDrawColor(0.08, 0.08, 0.08)
+	DrawImage(nil, iconX, iconY, ICON_SIZE, ICON_SIZE)
+	local icon = activeEffect and activeEffect.icon and getSkillAsset(activeEffect.icon, true)
+	if icon then
+		local shade = groupEnabled and 1 or 0.4
+		SetDrawColor(shade, shade, shade)
+		DrawImage(icon.handle, iconX + 1, iconY + 1, ICON_SIZE - 2, ICON_SIZE - 2, unpack(icon))
+	end
+	SetDrawColor(1, 1, 1)
+	DrawImage(iconFrame, iconX, iconY, ICON_SIZE, ICON_SIZE)
+
+	-- Equipment slot the group is socketed in, at the right
+	local textX = iconX + ICON_SIZE + 6
+	local textRight = x + width - 6
+	local slotIcon = self:GetRowIcon(column, index, socketGroup)
+	if slotIcon then
+		SetDrawColor(1, 1, 1)
+		DrawImage(slotIcon, textRight - 16, y + 2, 16, 16)
+		textRight = textRight - 20
+	end
+
+	-- Group label with its status tags
+	SetDrawColor(1, 1, 1)
+	local label = fitText(self:GetRowValue(column, index, socketGroup) or "", LABEL_HEIGHT, textRight - textX)
+	DrawString(textX, y + 2, "LEFT", LABEL_HEIGHT, "VAR", label)
+
+	-- Support gem sockets
+	local socketY = y + height - SOCKET_SIZE - 4
+	if #supports == 0 then
+		DrawString(textX, socketY - 1, "LEFT", 12, "VAR", "^8No supports")
+	else
+		local socketX = textX
+		for _, support in ipairs(supports) do
+			if socketX + SOCKET_SIZE > textRight then
+				break
+			end
+			drawSupportSocket(socketX, socketY, support.grantedEffect, support.enabled and groupEnabled)
+			socketX = socketX + SOCKET_SIZE + SOCKET_GAP
+		end
+	end
+	SetDrawColor(1, 1, 1)
 end
 
 function SkillListClass:GetRowValue(column, index, socketGroup)

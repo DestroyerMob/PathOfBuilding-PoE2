@@ -13,6 +13,14 @@ local m_max = math.max
 local m_floor = math.floor
 local m_abs = math.abs
 local s_format = string.format
+-- Entries in the loadouts dropdown that aren't loadouts. The doubled "^7^7" prefix keeps them from matching user set names,
+-- and other code (item list filter, build export) skips any entry that starts with it.
+local LOADOUT_HEADER = "^7^7Loadouts:"
+local LOADOUT_SEPARATOR = "^7^7-----"
+local LOADOUT_MANAGE = "^7^7Manage loadouts..."
+local LOADOUT_SYNC = "^7^7Refresh loadout list"
+local LOADOUT_HELP = "^7^7How loadouts work..."
+
 local function firstToUpper(str)
 	return (str:gsub("^%l", string.upper))
 end
@@ -206,6 +214,13 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 		self.modFlag = true
 		self.buildFlag = true
 	end)
+	self.controls.levelScalingButton.tooltipText = function()
+		if self.characterLevelAutoMode then
+			return "Character level: ^xFFFFFFAuto^7\nThe level is worked out from the passive points you've allocated.\nClick to switch to Manual, or type a level in the Level box."
+		else
+			return "Character level: ^xFFFFFFManual^7\nThe level stays at whatever you type in the Level box.\nClick to switch to Auto and work it out from your allocated passive points."
+		end
+	end
 	self.controls.characterLevel = new("EditControl"):EditControl({ "LEFT", self.controls.levelScalingButton, "RIGHT" }, { 10, 0, 106, 20 }, "", "Level", "%D", 3, function(buf)
 		self.characterLevel = m_min(m_max(tonumber(buf) or 1, 1), 100)
 		self.configTab:BuildModList()
@@ -277,21 +292,21 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 		self.buildFlag = true
 	end)
 	self.controls.buildLoadouts = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.ascendDrop, "RIGHT" }, { 8, 0, 190, 20 }, {}, function(index, value)
-		if value == "^7^7Loadouts:" or value == "^7^7-----" then
+		if value == LOADOUT_HEADER or value == LOADOUT_SEPARATOR then
 			self.controls.buildLoadouts:SetSel(1)
 			return
 		end
-		if value == "^7^7Sync" then
+		if value == LOADOUT_SYNC then
 			self:SyncLoadouts()
 			self.controls.buildLoadouts:SetSel(1)
 			return
 		end
-		if value == "^7^7Help >>" then
+		if value == LOADOUT_HELP then
 			main:OpenAboutPopup(7)
 			self.controls.buildLoadouts:SetSel(1)
 			return
 		end
-		if value == "^7^7Manage" then
+		if value == LOADOUT_MANAGE then
 			self:OpenBuildSetManagePopup()
 		end
 
@@ -300,6 +315,7 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 
 		self.controls.buildLoadouts:SelByValue(value)
 	end)
+	self.controls.buildLoadouts.tooltipText = "Loadouts switch your tree, item, skill and config sets together.\nSets with the same name, or the same {tag} at the end of the name, form a loadout.\nOpen this list and pick \"How loadouts work...\" for details."
 
 	if buildName == "~~temp~~" then
 		-- Remove temporary build file
@@ -322,45 +338,66 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 		return buildNameConditional() and 60 or 36
 	end
 
-	self.controls.modeImport = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.anchorSideBar, "TOPLEFT" }, { 0, 0, 134, 20 }, "Import/Export Build", function()
-		self.viewMode = "IMPORT"
-		self.importTab:RefreshAuthStatus()
-	end)
-	self.controls.modeImport.locked = function() return self.viewMode == "IMPORT" end
-	self.controls.modeNotes = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.modeImport, "RIGHT" }, { 4, 0, 58, 20 }, "Notes", function()
-		self.viewMode = "NOTES"
-	end)
-	self.controls.modeNotes.locked = function() return self.viewMode == "NOTES" end
-	self.controls.modeConfig = new("ButtonControl"):ButtonControl({ "TOPRIGHT", self.anchorSideBar, "TOPLEFT" }, { 300, 0, 100, 20 }, "Configuration", function()
-		self.viewMode = "CONFIG"
-	end)
-	self.controls.modeConfig.locked = function() return self.viewMode == "CONFIG" end
-	self.controls.modeTree = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.anchorSideBar, "TOPLEFT" }, { 0, 26, 72, 20 }, "Tree", function()
-		self.viewMode = "TREE"
-	end)
-	self.controls.modeTree.locked = function() return self.viewMode == "TREE" end
-	self.controls.modeSkills = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.modeTree, "RIGHT" }, { 4, 0, 72, 20 }, "Skills", function()
-		self.viewMode = "SKILLS"
-	end)
-	self.controls.modeSkills.locked = function() return self.viewMode == "SKILLS" end
-	self.controls.modeItems = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.modeSkills, "RIGHT" }, { 4, 0, 72, 20 }, "Items", function()
-		self.viewMode = "ITEMS"
-	end)
-	self.controls.modeItems.locked = function() return self.viewMode == "ITEMS" end
-	self.controls.modeCalcs = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.modeItems, "RIGHT" }, { 4, 0, 72, 20 }, "Calcs", function()
-		self.viewMode = "CALCS"
-	end)
-	self.controls.modeCalcs.locked = function() return self.viewMode == "CALCS" end
-	self.controls.modeParty = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.anchorSideBar, "TOPLEFT" }, { 0, 52, 72, 20 }, "Party", function()
-		self.viewMode = "PARTY"
-	end)
-	self.controls.modeParty.locked = function() return self.viewMode == "PARTY" end
-	self.controls.modeCompare = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.modeParty, "RIGHT" }, { 4, 0, 72, 20 }, "Compare", function()
-		self.viewMode = "COMPARE"
-	end)
-	self.controls.modeCompare.locked = function() return self.viewMode == "COMPARE" end
+	-- Side bar tabs: the core build tabs on the first row, the less used tools on the second.
+	-- Each row is stretched to fill the side bar, sharing the spare space evenly between its buttons.
+	local sideBarWidth = 300
+	local tabGap = 4
+	local tabRows = {
+		{
+			{ name = "modeTree", label = "Tree", mode = "TREE", tooltip = "Passive tree (Ctrl+1)" },
+			{ name = "modeSkills", label = "Skills", mode = "SKILLS", tooltip = "Skill gems and supports (Ctrl+2)" },
+			{ name = "modeItems", label = "Items", mode = "ITEMS", tooltip = "Equipment, flasks and jewels (Ctrl+3)" },
+			{ name = "modeCalcs", label = "Calcs", mode = "CALCS", tooltip = "Detailed calculations (Ctrl+4)" },
+			{ name = "modeConfig", label = "Config", mode = "CONFIG", tooltip = "Configuration: enemy, buffs and conditions (Ctrl+5)" },
+		},
+		{
+			{ name = "modeImport", label = "Import/Export", mode = "IMPORT", tooltip = "Import or export this build (Ctrl+I)", onSelect = function()
+				self.importTab:RefreshAuthStatus()
+			end },
+			{ name = "modeNotes", label = "Notes", mode = "NOTES", tooltip = "Build notes (Ctrl+6)" },
+			{ name = "modeParty", label = "Party", mode = "PARTY", tooltip = "Party members' auras and buffs (Ctrl+7)" },
+			{ name = "modeCompare", label = "Compare", mode = "COMPARE", tooltip = "Compare with another build (Ctrl+8)" },
+		},
+	}
+	for rowIndex, row in ipairs(tabRows) do
+		local function tabWidths()
+			local textWidths, totalText = { }, 0
+			for index, tab in ipairs(row) do
+				textWidths[index] = DrawStringWidth(16, "VAR", tab.label)
+				totalText = totalText + textWidths[index]
+			end
+			local spare = sideBarWidth - tabGap * (#row - 1) - totalText
+			local widths, used = { }, 0
+			for index = 1, #row do
+				widths[index] = m_floor(textWidths[index] + spare / #row)
+				used = used + widths[index]
+			end
+			-- Give the rounding remainder to the last button so the row ends exactly at the side bar edge
+			widths[#row] = widths[#row] + (sideBarWidth - tabGap * (#row - 1) - used)
+			return widths
+		end
+		local prev
+		for index, tab in ipairs(row) do
+			local anchor = prev and { "LEFT", prev, "RIGHT" } or { "TOPLEFT", self.anchorSideBar, "TOPLEFT" }
+			local button = new("ButtonControl"):ButtonControl(anchor, { prev and tabGap or 0, prev and 0 or (rowIndex - 1) * 26, 0, 20 }, tab.label, function()
+				self.viewMode = tab.mode
+				if tab.onSelect then
+					tab.onSelect()
+				end
+			end)
+			button.width = function()
+				return tabWidths()[index]
+			end
+			button.locked = function()
+				return self.viewMode == tab.mode
+			end
+			button.tooltipText = tab.tooltip
+			self.controls[tab.name] = button
+			prev = button
+		end
+	end
 	-- Skills
-	self.controls.mainSkillLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.anchorSideBar, "TOPLEFT" }, { 0, 80, 300, 16 }, "^7Main Skill:")
+	self.controls.mainSkillLabel = new("LabelControl"):LabelControl({ "TOPLEFT", self.anchorSideBar, "TOPLEFT" }, { 0, 54, 300, 16 }, "^7Main Skill:")
 	self.controls.mainSocketGroup = new("DropDownControl"):DropDownControl({ "TOPLEFT", self.controls.mainSkillLabel, "BOTTOMLEFT" }, { 0, 2, 300, 18 }, nil, function(index, value)
 		self.mainSocketGroup = index
 		self.modFlag = true
@@ -481,6 +518,14 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 		self.modFlag = true
 		self.buildFlag = true
 	end)
+	-- Dimmed captions so each main skill dropdown says what it selects
+	self.controls.mainSocketGroup.prefixLabel = "Group"
+	self.controls.mainSkill.prefixLabel = "Skill"
+	self.controls.statSet.prefixLabel = "Stats"
+	self.controls.mainSkillPart.prefixLabel = "Part"
+	self.controls.mainSkillMinion.prefixLabel = "Minion"
+	self.controls.mainSkillMinionSkill.prefixLabel = "Skill"
+	self.controls.mainSkillMinionSkillStatSet.prefixLabel = "Stats"
 	self.controls.statBoxAnchor = new("Control"):Control({ "TOPLEFT", self.controls.mainSkillMinionSkillStatSet, "BOTTOMLEFT", true }, { 0, 2, 0, 0 })
 	self.controls.statBox = new("TextListControl"):TextListControl({ "TOPLEFT", self.controls.statBoxAnchor, "BOTTOMLEFT" }, { 0, 2, 300, 0 }, { { x = 170, align = "RIGHT_X" }, { x = 174, align = "LEFT" } })
 	self.controls.statBox.height = function(control)
@@ -638,7 +683,7 @@ function buildMode:SyncLoadouts(skipBuildPlannerSync)
 	self.controls.buildLoadouts.list = {"No Loadouts"}
 	self.loadoutsList = {}
 
-	local filteredList = {"^7^7Loadouts:"}
+	local filteredList = { LOADOUT_HEADER }
 	local filteredSpecs = {}
 	local treeList = {}
 	local itemList = {}
@@ -736,10 +781,10 @@ function buildMode:SyncLoadouts(skipBuildPlannerSync)
 	end
 
 	-- giving the options unique formatting so it can not match with user-created sets
-	t_insert(filteredList, "^7^7-----")
-	t_insert(filteredList, "^7^7Manage")
-	t_insert(filteredList, "^7^7Sync")
-	t_insert(filteredList, "^7^7Help >>")
+	t_insert(filteredList, LOADOUT_SEPARATOR)
+	t_insert(filteredList, LOADOUT_MANAGE)
+	t_insert(filteredList, LOADOUT_SYNC)
+	t_insert(filteredList, LOADOUT_HELP)
 
 	if #filteredList > 0 then
 		self.controls.buildLoadouts.list = filteredList
@@ -1328,6 +1373,8 @@ function buildMode:OnFrame(inputEvents)
 					self.viewMode = "NOTES"
 				elseif event.key == "7" then
 					self.viewMode = "PARTY"
+				elseif event.key == "8" then
+					self.viewMode = "COMPARE"
 				end
 			end
 		elseif event.type == "KeyUp" and event.key == "LEFTBUTTON" and self.controls.pointDisplay:IsMouseInBounds() then

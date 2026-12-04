@@ -449,6 +449,20 @@ function GemSelectClass:UpdateGem(setText, addUndo, focusLost)
 	self.gemChangeFunc(self.gemId and self.gemId:gsub("%w+:", ""), addUndo and self.gemName ~= self.initialBuf, focusLost, bufMatchesGem)
 end
 
+-- Puts the given gem in this slot, as if it had been picked from the dropdown
+function GemSelectClass:SelectGem(gemId)
+	local gemData = self.skillsTab.build.data.gems[gemId]
+	if not gemData then
+		return
+	end
+	self.dropped = false
+	self.initialBuf = self.buf
+	self:SetText(gemData.name)
+	self.gemId = "Default:" .. gemId
+	self.gemName = gemData.name
+	self.gemChangeFunc(gemId, self.gemName ~= self.initialBuf, false, true)
+end
+
 function GemSelectClass:ScrollSelIntoView()
 	local width, height = self:GetSize()
 	local scrollBar = self.controls.scrollBar
@@ -671,9 +685,8 @@ function GemSelectClass:Draw(viewPort, noTooltip)
 			SetDrawColor(colorA,colorA,colorA)
 			DrawString(sx + 8, y, "CENTER_X", height - 2, "VAR", "A")
 
-			SetDrawLayer(nil, 10)
-			self.tooltip:Draw(x, y, width, height, viewPort)
-			SetDrawLayer(nil, 0)
+			-- Drawn on top by the pin board, which lets it be held open with Alt and pinned
+			main.pinBoard:ShowHover(self.tooltip, x, y, width, height, gemInstance and gemInstance.gemData and gemInstance.gemData.name or "Gem")
 		end
 	end
 end

@@ -812,7 +812,7 @@ function SkillsTabClass:CreateGemSlot(index)
 	self.controls["gemSlot"..index.."Delete"] = slot.delete
 
 	-- Gem name specification
-	slot.nameSpec = new("GemSelectControl"):GemSelectControl({ "LEFT", slot.delete, "RIGHT" }, { 2, 0, 300, 20 }, self, index, function(gemId, addUndo, focusLost, bufMatchesGem)
+	slot.nameSpec = new("GemSelectControl"):GemSelectControl({ "LEFT", slot.delete, "RIGHT" }, { 2, 0, 276, 20 }, self, index, function(gemId, addUndo, focusLost, bufMatchesGem)
 		if not self.displayGroup then
 			return
 		end
@@ -879,8 +879,38 @@ function SkillsTabClass:CreateGemSlot(index)
 	slot.nameSpec:AddToTabGroup(self.controls.groupLabel)
 	self.controls["gemSlot"..index.."Name"] = slot.nameSpec
 
+	-- Opens the skill gem panel for this slot; shows the slot's gem icon once it has one
+	slot.browse = new("ButtonControl"):ButtonControl({ "LEFT", slot.nameSpec, "RIGHT" }, { 2, 0, 22, 20 }, "", function()
+		self:OpenGemPanel(index)
+	end)
+	slot.browse.enabled = function()
+		return slot.nameSpec:IsEnabled()
+	end
+	slot.browse.tooltipText = "Browse skill gems.\nOpens the skill gem panel to pick the gem for this slot."
+	local drawBrowseButton = slot.browse.Draw
+	slot.browse.Draw = function(control, viewPort, noTooltip)
+		drawBrowseButton(control, viewPort, noTooltip)
+		local x, y = control:GetPos()
+		local gemInstance = self.displayGroup and self.displayGroup.gemList[index]
+		local grantedEffect = gemInstance and gemInstance.gemData and gemInstance.gemData.grantedEffect
+		local icon = grantedEffect and grantedEffect.icon and getSkillAsset(grantedEffect.icon, true)
+		SetDrawColor(1, 1, 1, control:IsEnabled() and 1 or 0.33)
+		if icon then
+			DrawImage(icon.handle, x + 2, y + 2, 18, 16, unpack(icon))
+		else
+			-- A small grid of gems
+			for row = 0, 1 do
+				for column = 0, 1 do
+					local centreX, centreY = x + 7 + column * 8, y + 6 + row * 8
+					DrawImageQuad(nil, centreX, centreY - 3, centreX + 3, centreY, centreX, centreY + 3, centreX - 3, centreY)
+				end
+			end
+		end
+	end
+	self.controls["gemSlot"..index.."Browse"] = slot.browse
+
 	-- Gem level
-	slot.level = new("EditControl"):EditControl({ "LEFT", slot.nameSpec, "RIGHT" }, { 2, 0, 60, 20 }, nil, nil, "%D", 2, function(buf)
+	slot.level = new("EditControl"):EditControl({ "LEFT", slot.browse, "RIGHT" }, { 2, 0, 60, 20 }, nil, nil, "%D", 2, function(buf)
 		local gemInstance = self.displayGroup.gemList[index]
 		if not gemInstance then
 			gemInstance = { nameSpec = "", level = self.defaultGemLevel or 20, quality = self.defaultGemQuality or 0, enabled = true, enableGlobal1 = true, enableGlobal2 = true, count = 1, new = true, corruptLevel = 0, corrupted = false }
@@ -1535,6 +1565,41 @@ function SkillsTabClass:IsSocketGroupWeaponSetValid(socketGroup, weaponSet)
 end
 
 -- Set the skill to be displayed/edited
+-- Opens the skill gem panel to pick the gem for the given slot of the selected socket group
+function SkillsTabClass:OpenGemPanel(index)
+	local slot = self.gemSlots[index]
+	if not slot or not self.displayGroup then
+		return
+	end
+	local width = m_min(1080, main.screenW - 40)
+	local height = m_min(780, main.screenH - 60)
+	local controls = { }
+	controls.search = new("EditControl"):EditControl(nil, nil, "", "Search all gems", nil, nil, nil, nil, nil, true)
+	controls.scrollBar = new("ScrollBarControl"):ScrollBarControl(nil, nil, nil, "VERTICAL", true)
+	controls.panel = new("SkillGemPanelControl"):SkillGemPanelControl({ "TOPLEFT", nil, "TOPLEFT" }, { 20, 22, width - 40, height - 22 - 46 }, slot.nameSpec, controls.scrollBar, controls.search, function(gemId)
+		main:ClosePopup()
+		slot.nameSpec:SelectGem(gemId)
+	end)
+	local panel = controls.panel
+	controls.compatibleOnly = new("CheckBoxControl"):CheckBoxControl({ "TOPRIGHT", panel, "TOPRIGHT" }, { -24, 0, 20 }, "^7Only supports that fit this group's skills:", function(state)
+		panel:SetCompatibleOnly(state)
+	end, "Hides support gems that can't support any skill in this socket group.\nTurn off to see every support gem.", true)
+	controls.compatibleOnly.enabled = function()
+		return #panel.supportTargets > 0
+	end
+	controls.compatibleOnly.tooltipText = function()
+		if #panel.supportTargets == 0 then
+			return "This group has no skill yet, so every support gem is shown.\nAdd a skill gem to the group to see only the supports that fit it."
+		end
+		return "Hides support gems that can't support any skill in this socket group.\nTurn off to see every support gem."
+	end
+	controls.hint = new("LabelControl"):LabelControl({ "BOTTOMLEFT", nil, "BOTTOMLEFT" }, { 20, -16, 0, 14 }, "^8Click a gem to put it in slot " .. index .. ".  Hover a gem for its details.  Type to search every gem.")
+	controls.close = new("ButtonControl"):ButtonControl({ "BOTTOMRIGHT", nil, "BOTTOMRIGHT" }, { -20, -12, 90, 24 }, "Close", function()
+		main:ClosePopup()
+	end)
+	return main:OpenPopup(width, height, "Skill Gems", controls, nil, "search", "close"), controls.panel
+end
+
 function SkillsTabClass:SetDisplayGroup(socketGroup)
 	self.displayGroup = socketGroup
 	if socketGroup then

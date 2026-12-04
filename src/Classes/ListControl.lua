@@ -22,6 +22,7 @@
 -- :OnSelKeyDown(index, value)  [Called when any other key is pressed while a list value is selected]
 -- :OverrideSelectIndex(index) [Called when an index is selected, return true to prevent default action]
 -- :SetHighlightColor(index, value) [Called when querying if a row is highlighted by parent element class]
+-- :DrawRowContent(column, index, value, x, y, width, height)  [Draws the row's contents itself, in place of the default icon and text]
 --
 local ipairs = ipairs
 local t_insert = table.insert
@@ -282,7 +283,9 @@ function ListClass:Draw(viewPort, noTooltip)
 				SetDrawColor(1, 1, 1)
 			end
 			-- TODO: handle icon size properly, for now assume they are 16x16
-			if icon == nil then
+			if self.DrawRowContent then
+				self:DrawRowContent(colIndex, index, value, colOffset, lineY, colWidth, rowHeight)
+			elseif icon == nil then
 				DrawString(colOffset, lineY + textOffsetY, "LEFT", textHeight, colFont, text)
 			else
 				DrawImage(icon, colOffset, lineY, 16, 16)

@@ -196,6 +196,9 @@ function SkillsTabClass:SkillsTab(build)
 			elseif self.displayGroup and not self:IsSocketGroupWeaponSetValid(self.displayGroup, set) then
 				tooltip:Clear()
 				tooltip:AddLine(16, colorCodes.NEGATIVE .. "This skill cannot be used with the weapons equipped in Set " .. set .. ".")
+			else
+				tooltip:Clear()
+				tooltip:AddLine(16, "Use this socket group while weapon set " .. set .. " is active.")
 			end
 		end
 	end

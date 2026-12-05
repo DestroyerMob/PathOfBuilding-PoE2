@@ -135,16 +135,10 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 		return self.dbFileName
 	end
 
-	-- conditional for smaller screens to move "Current build" to the side bar
-	local function buildNameConditional()
-		return self.anchorTopBarRight:GetPos() < 900
-	end
-	self.controls.buildName = new("Control"):Control({ "LEFT", self.controls.saveAs, "RIGHT" }, { 4, 36, 0, 20 })
+	-- The build's name sits at the top of the side bar, in the same place whatever the window size
+	self.controls.buildName = new("Control"):Control({ "LEFT", self.controls.saveAs, "RIGHT" }, { -196, 32, 0, 20 })
 	self.controls.buildName.width = function(control)
-		local limit = buildNameConditional() and 203 or
-			(self.anchorTopBarRight:GetPos() - 98 - 58
-			- self.controls.pointDisplay:GetSize() - self.controls.levelScalingButton:GetSize() - self.controls.characterLevel:GetSize()
-			- self.controls.back:GetSize() - self.controls.save:GetSize() - self.controls.saveAs:GetSize())
+		local limit = 203
 		local bnw = DrawStringWidth(16, "VAR", self.buildName)
 		self.strWidth = m_min(bnw, limit)
 		self.strLimited = bnw > limit
@@ -173,12 +167,6 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 			SetDrawLayer(nil, 0)
 		end
 	end
-	self.controls.buildName.x = function()
-		return buildNameConditional() and -196 or 8
-	end
-	self.controls.buildName.y = function()
-		return buildNameConditional() and 32 or 0
-	end
 
 	-- Controls: top bar, right side
 	self.anchorTopBarRight = new("Control"):Control(nil, { function() return main.screenW / 2 + self.controls.characterLevel.width + 10 end, 4, 0, 20 })
@@ -202,6 +190,13 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 		if control:IsMouseInBounds() then
 			SetDrawLayer(nil, 10)
 			miscTooltip:Clear()
+			-- Say what each of the counters is
+			for _, line in ipairs(control.legend or { }) do
+				miscTooltip:AddLine(16, line)
+			end
+			if control.legend then
+				miscTooltip:AddSeparator(10)
+			end
 			miscTooltip:AddLine(16, control.req)
 			miscTooltip:Draw(x, y, width, height, main.viewPort)
 			SetDrawLayer(nil, 0)
@@ -285,12 +280,14 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 			end
 		end
 	end)
+	self.controls.classDrop.tooltipText = "Character class.\nChanging class resets the passive tree unless your tree already\nconnects to the new class's start."
 	self.controls.ascendDrop = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.classDrop, "RIGHT" }, { 8, 0, 120, 20 }, nil, function(index, value)
 		self.spec:SelectAscendClass(value.ascendClassId)
 		self.spec:AddUndoState()
 		self.spec:SetWindowTitleWithBuildClass()
 		self.buildFlag = true
 	end)
+	self.controls.ascendDrop.tooltipText = "Ascendancy class.\nIts passives are shown in the middle of the passive tree."
 	self.controls.buildLoadouts = new("DropDownControl"):DropDownControl({ "LEFT", self.controls.ascendDrop, "RIGHT" }, { 8, 0, 190, 20 }, {}, function(index, value)
 		if value == LOADOUT_HEADER or value == LOADOUT_SEPARATOR then
 			self.controls.buildLoadouts:SetSel(1)
@@ -315,6 +312,7 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 
 		self.controls.buildLoadouts:SelByValue(value)
 	end)
+	self.controls.buildLoadouts.prefixLabel = "Loadout"
 	self.controls.buildLoadouts.tooltipText = "Loadouts switch your tree, item, skill and config sets together.\nSets with the same name, or the same {tag} at the end of the name, form a loadout.\nOpen this list and pick \"How loadouts work...\" for details."
 
 	if buildName == "~~temp~~" then
@@ -334,9 +332,6 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 
 	-- Controls: Side bar
 	self.anchorSideBar = new("Control"):Control(nil, { 4, 60, 0, 0 })
-	self.anchorSideBar.y = function()
-		return buildNameConditional() and 60 or 36
-	end
 
 	-- Side bar tabs: the core build tabs on the first row, the less used tools on the second.
 	-- Each row is stretched to fill the side bar, sharing the spare space evenly between its buttons.
@@ -1140,6 +1135,12 @@ function buildMode:EstimatePlayerProgress()
 			AscUsed > ascMax and colorCodes.NEGATIVE or "^7",
 			AscUsed, ascMax
 		)
+		self.controls.pointDisplay.legend = {
+			string.format("^7Passive points: %s%d / %d", normalPassives > usedMax and colorCodes.NEGATIVE or "^7", normalPassives, usedMax),
+			string.format("%sWeapon set 1^7 passive points: %d / %d", colorCodes.NEGATIVE, weaponSet1Used, maxWeaponSets + extraWeaponSets),
+			string.format("%sWeapon set 2^7 passive points: %d / %d", colorCodes.POSITIVE, weaponSet2Used, maxWeaponSets + extraWeaponSets),
+			string.format("^7Ascendancy points: %s%d / %d", AscUsed > ascMax and colorCodes.NEGATIVE or "^7", AscUsed, ascMax),
+		}
 		self.controls.pointDisplay.req = string.format(
 			"Required Level: %d\nEstimated Progress:\nAct: %s\nExtra Skillpoints: %d%s",
 			level, self.Act, extra, labSuggest
@@ -1573,7 +1574,7 @@ function buildMode:UpdateClassDropdowns(treeVersion)
 		for i = 0, #class.classes do
 			local ascendClass = class.classes[i]
 			t_insert(ascendancies, {
-				label = ascendClass.name,
+				label = i == 0 and "No Ascendancy" or ascendClass.name,
 				ascendClassId = i,
 			})
 		end

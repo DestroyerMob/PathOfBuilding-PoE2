@@ -422,20 +422,25 @@ function ItemsTabClass:ItemsTab(build)
 	self.controls.newDisplayItem = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.craftDisplayItem, "TOPRIGHT" }, { 8, 0, 120, 20 }, "Create custom...", function()
 		self:EditDisplayItemText()
 	end)
+	-- A short how-to, with the rest of the tips on hover, so the shared items list sits close below
 	self.controls.displayItemTip = new("LabelControl"):LabelControl({ "TOPLEFT", self.controls.craftDisplayItem, "BOTTOMLEFT" }, { 0, 8, 100, 16 },
-[[^7Double-click an item from one of the lists,
-or copy and paste an item from in game
-(hover over the item and Ctrl+C) to view or edit
-the item and add it to your build. You can
-also clone an item within Path of Building by
-copying and pasting it with Ctrl+C and Ctrl+V.
+[[^7Double-click an item in one of the lists, or copy one
+in game (Ctrl+C) and paste it here (Ctrl+V), to view it.]])
+	local itemTips = [[^7Adding items:
+- Double-click an item in one of the lists to view or edit it.
+- Copy an item in game (hover over it and press Ctrl+C), then press
+  Ctrl+V here to view it and add it to your build.
+- Clone an item within Path of Building with Ctrl+C and Ctrl+V.
 
-You can Control + Click an item to equip it, or
-drag it onto the slot.  This will also add it to
-your build if it's from the unique/template list.
-If there's 2 slots an item can go in,
-holding Shift will put it in the second.]])
-	self.controls.sharedItemList = new("SharedItemListControl"):SharedItemListControl({ "TOPLEFT", self.controls.craftDisplayItem, "BOTTOMLEFT" }, { 0, 232, 340, 308 }, self, true)
+Equipping items:
+- Ctrl + Click an item to equip it, or drag it onto a slot. Items from
+  the unique or template lists are added to your build too.
+- If an item can go in two slots, hold Shift to put it in the second.]]
+	self.controls.displayItemTips = new("ButtonControl"):ButtonControl({ "TOPLEFT", self.controls.displayItemTip, "BOTTOMLEFT" }, { 0, 22, 150, 20 }, "More item tips", function()
+		main:OpenMessagePopup("Item Tips", itemTips)
+	end)
+	self.controls.displayItemTips.tooltipText = itemTips
+	self.controls.sharedItemList = new("SharedItemListControl"):SharedItemListControl({ "TOPLEFT", self.controls.craftDisplayItem, "BOTTOMLEFT" }, { 0, 100, 340, 308 }, self, true)
 
 	-- Display item
 	self.displayItemTooltip = new("Tooltip"):Tooltip()

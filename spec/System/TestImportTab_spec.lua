@@ -296,3 +296,15 @@ describe("ImportTab quest reward import", function()
 		assert.is_false(build.configTab.varControls.configBossFaceBroken.shown())
 	end)
 end)
+
+describe("ImportTab export set dropdowns", function()
+	it("loads a new build cleanly after the last item set was deleted", function()
+		newBuild()
+		build.itemsTab:DeleteItemSet(1, 1)
+		assert.are.equals(0, #build.itemsTab.itemSetOrderList)
+		launch.promptMsg = nil
+		build.unsaved = false
+		newBuild()
+		assert.is_nil(launch.promptMsg)
+	end)
+end)

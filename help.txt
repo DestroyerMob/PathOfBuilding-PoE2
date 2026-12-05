@@ -9,6 +9,16 @@ While holding shift scroll bars in the help section and version history will jum
 
 ---[Hotkeys]
 
+Path of Exile 2 Keys (build screen, when not typing in a box):
+
+P	Passive tree tab (on the tree tab, P toggles the heat map)
+G	Skills tab
+C	Show / hide the Character panel (attributes, defences and damage at a glance)
+I	Show / hide the Inventory panel (equipped items; click one to edit it)
+X	Swap weapon set
+Esc	Close open panels, or open / close the build menu (Save As, Notes, Party, Compare, Options, Close Build...)
+	These keys act when let go, so holding I and clicking an attribute node still works
+
 General Shortcuts:
 
 Ctrl + 1	Jump to tree tab

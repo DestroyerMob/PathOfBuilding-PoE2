@@ -42,29 +42,35 @@ function CheckBoxClass:Draw(viewPort, noTooltip)
 	local size = self.width
 	local enabled = self:IsEnabled()
 	local mOver = self:IsMouseOver()
-	if not enabled then
-		SetDrawColor(0.33, 0.33, 0.33)
-	elseif mOver then
-		SetDrawColor(1, 1, 1)
-	elseif self.borderFunc then
-		local r, g, b = self.borderFunc()
-		SetDrawColor(r, g, b)
-	elseif self.checkImage and self.state then
-		SetDrawColor(0.75, 0.75, 0.75)
+	if UITheme.IsPoE2() and not self.borderFunc then
+		local borderState = not enabled and "disabled" or (mOver and "hover") or (self.state and "active") or "normal"
+		local fillState = not enabled and "disabled" or (self.clicked and mOver and "pressed") or (mOver and "hover") or "field"
+		UITheme.DrawBox(x, y, size, size, borderState, fillState)
 	else
-		SetDrawColor(0.5, 0.5, 0.5)
+		if not enabled then
+			SetDrawColor(0.33, 0.33, 0.33)
+		elseif mOver then
+			SetDrawColor(1, 1, 1)
+		elseif self.borderFunc then
+			local r, g, b = self.borderFunc()
+			SetDrawColor(r, g, b)
+		elseif self.checkImage and self.state then
+			SetDrawColor(0.75, 0.75, 0.75)
+		else
+			SetDrawColor(0.5, 0.5, 0.5)
+		end
+		DrawImage(nil, x, y, size, size)
+		if not enabled then
+			SetDrawColor(0, 0, 0)
+		elseif self.clicked and mOver then
+			SetDrawColor(0.5, 0.5, 0.5)
+		elseif mOver then
+			SetDrawColor(0.33, 0.33, 0.33)
+		else
+			SetDrawColor(0, 0, 0)
+		end
+		DrawImage(nil, x + 1, y + 1, size - 2, size - 2)
 	end
-	DrawImage(nil, x, y, size, size)
-	if not enabled then
-		SetDrawColor(0, 0, 0)
-	elseif self.clicked and mOver then
-		SetDrawColor(0.5, 0.5, 0.5)
-	elseif mOver then
-		SetDrawColor(0.33, 0.33, 0.33)
-	else
-		SetDrawColor(0, 0, 0)
-	end
-	DrawImage(nil, x + 1, y + 1, size - 2, size - 2)
 	if self.checkImage then
 		if self.state then
 			if not enabled then
@@ -80,7 +86,9 @@ function CheckBoxClass:Draw(viewPort, noTooltip)
 		DrawImage(self.checkImage.handle, x + 1, y + 1, size - 2, size - 2, unpack(self.checkImage))
 	else
 		if self.state then
-			if not enabled then
+			if UITheme.IsPoE2() then
+				UITheme.SetBorderColor(not enabled and "disabled" or (mOver and "focus") or "active")
+			elseif not enabled then
 				SetDrawColor(0.33, 0.33, 0.33)
 			elseif mOver then
 				SetDrawColor(1, 1, 1)

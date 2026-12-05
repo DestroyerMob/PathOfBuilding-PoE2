@@ -255,43 +255,63 @@ function DropDownClass:Draw(viewPort, noTooltip)
 	local dropExtra = self.dropHeight + 4
 	scrollBar:SetContentDimension(lineHeight * self:GetDropCount(), self.dropHeight)
 	local dropY = self.dropUp and y - dropExtra or y + height
-	if not enabled then
-		SetDrawColor(0.33, 0.33, 0.33)
-	elseif mOver or self.dropped then
-		SetDrawColor(1, 1, 1)
-	elseif self.borderFunc then
-		local r, g, b = self.borderFunc()
-		SetDrawColor(r, g, b)
+	local poe2Style = UITheme.IsPoE2() and not self.borderFunc
+	if poe2Style then
+		local borderState = not enabled and "disabled" or (self.dropped and "focus") or (mOver and "hover") or "normal"
+		local fillState = not enabled and "disabled" or ((mOver and not self.dropped) and "hover") or "normal"
+		UITheme.DrawBox(x, y, width, height, borderState, fillState)
+		if self.dropped then
+			SetDrawLayer(nil, 5)
+			UITheme.SetBorderColor("focus")
+			DrawImage(nil, x, dropY, self.droppedWidth, dropExtra)
+			UITheme.SetFillColor("field")
+			DrawImage(nil, x + 1, dropY + 1, self.droppedWidth - 2, dropExtra - 2)
+			SetDrawLayer(nil, 0)
+		end
+		-- A gold arrow on a slightly darker end cap
+		SetDrawColor(0, 0, 0, 0.35)
+		DrawImage(nil, x + width - height, y + 2, height - 2, height - 4)
+		UITheme.SetBorderColor(not enabled and "disabled" or ((mOver or self.dropped) and "active") or "hover")
+		main:DrawArrow(x + width - height/2, y + height/2, height/2, height/2, self.dropped and not self.dropUp and "UP" or "DOWN")
 	else
-		SetDrawColor(0.5, 0.5, 0.5)
-	end
-	DrawImage(nil, x, y, width, height)
-	if self.dropped then
-		SetDrawLayer(nil, 5)
-		DrawImage(nil, x, dropY, self.droppedWidth, dropExtra)
-		SetDrawLayer(nil, 0)
-	end
-	if not enabled or self.dropped then
-		SetDrawColor(0, 0, 0)
-	elseif mOver then
-		SetDrawColor(0.33, 0.33, 0.33)
-	else
-		SetDrawColor(0, 0, 0)
-	end
-	DrawImage(nil, x + 1, y + 1, width - 2, height - 2)
-	if not enabled then
-		SetDrawColor(0.33, 0.33, 0.33)
-	elseif mOver or self.dropped then
-		SetDrawColor(1, 1, 1)
-	else
-		SetDrawColor(0.5, 0.5, 0.5)
-	end
-	main:DrawArrow(x + width - height/2, y + height/2, height/2, height/2, "DOWN")
-	if self.dropped then
-		SetDrawLayer(nil, 5)
-		SetDrawColor(0, 0, 0)
-		DrawImage(nil, x + 1, dropY + 1, self.droppedWidth - 2, dropExtra - 2)
-		SetDrawLayer(nil, 0)
+		if not enabled then
+			SetDrawColor(0.33, 0.33, 0.33)
+		elseif mOver or self.dropped then
+			SetDrawColor(1, 1, 1)
+		elseif self.borderFunc then
+			local r, g, b = self.borderFunc()
+			SetDrawColor(r, g, b)
+		else
+			SetDrawColor(0.5, 0.5, 0.5)
+		end
+		DrawImage(nil, x, y, width, height)
+		if self.dropped then
+			SetDrawLayer(nil, 5)
+			DrawImage(nil, x, dropY, self.droppedWidth, dropExtra)
+			SetDrawLayer(nil, 0)
+		end
+		if not enabled or self.dropped then
+			SetDrawColor(0, 0, 0)
+		elseif mOver then
+			SetDrawColor(0.33, 0.33, 0.33)
+		else
+			SetDrawColor(0, 0, 0)
+		end
+		DrawImage(nil, x + 1, y + 1, width - 2, height - 2)
+		if not enabled then
+			SetDrawColor(0.33, 0.33, 0.33)
+		elseif mOver or self.dropped then
+			SetDrawColor(1, 1, 1)
+		else
+			SetDrawColor(0.5, 0.5, 0.5)
+		end
+		main:DrawArrow(x + width - height/2, y + height/2, height/2, height/2, "DOWN")
+		if self.dropped then
+			SetDrawLayer(nil, 5)
+			SetDrawColor(0, 0, 0)
+			DrawImage(nil, x + 1, dropY + 1, self.droppedWidth - 2, dropExtra - 2)
+			SetDrawLayer(nil, 0)
+		end
 	end
 	if self.otherDragSource then
 		SetDrawColor(0, 1, 0, 0.25)
@@ -309,9 +329,9 @@ function DropDownClass:Draw(viewPort, noTooltip)
 				mOver and "BODY" or "OUT", self.selIndex, self.list[self.selIndex])
 			SetDrawLayer(nil, 0)
 		end
-		SetDrawColor(1, 1, 1)
+		UITheme.SetTextColor("normal")
 	else
-		SetDrawColor(0.66, 0.66, 0.66)
+		UITheme.SetTextColor("dim")
 	end
 	-- draw selected label or search term
 	local selLabel = nil

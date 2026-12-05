@@ -44,24 +44,19 @@ function ButtonClass:Draw(viewPort, noTooltip)
 	local enabled = self:IsEnabled()
 	local mOver = self:IsMouseOver()
 	local locked = self:GetProperty("locked")
+	local borderState, fillState
 	if not enabled then
-		SetDrawColor(0.33, 0.33, 0.33)
-	elseif mOver or locked then
-		SetDrawColor(1, 1, 1)
-	else
-		SetDrawColor(0.5, 0.5, 0.5)
-	end
-	DrawImage(nil, x, y, width, height)
-	if not enabled then
-		SetDrawColor(0, 0, 0)
+		borderState, fillState = "disabled", "disabled"
 	elseif self.clicked and mOver then
-		SetDrawColor(0.5, 0.5, 0.5)
-	elseif mOver or locked then
-		SetDrawColor(0.33, 0.33, 0.33)
+		borderState, fillState = "hover", "pressed"
+	elseif locked then
+		borderState, fillState = "active", "active"
+	elseif mOver then
+		borderState, fillState = "hover", "hover"
 	else
-		SetDrawColor(0, 0, 0)
+		borderState, fillState = "normal", "normal"
 	end
-	DrawImage(nil, x + 1, y + 1, width - 2, height - 2)
+	UITheme.DrawBox(x, y, width, height, borderState, fillState)
 	if self.image then
 		if enabled then
 			SetDrawColor(1, 1, 1)
@@ -74,11 +69,7 @@ function ButtonClass:Draw(viewPort, noTooltip)
 			DrawImage(nil, x + 1, y + 1, width - 2, height - 2)
 		end
 	end
-	if enabled then
-		SetDrawColor(1, 1, 1)
-	else
-		SetDrawColor(0.33, 0.33, 0.33)
-	end
+	UITheme.SetTextColor(enabled and "normal" or "disabled")
 	local label = self:GetProperty("label")
 	if label == "+" then
 		DrawImage(nil, x + width * 0.2, y + height * 0.45, width * 0.6, height * 0.1)

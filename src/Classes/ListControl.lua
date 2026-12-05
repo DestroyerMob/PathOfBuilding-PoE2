@@ -192,8 +192,11 @@ function ListClass:Draw(viewPort, noTooltip)
 	if label then
 		DrawString(x + self.labelPositionOffset[1], y - 20 + self.labelPositionOffset[2], "LEFT", 16, self.font, label)
 	end
+	local poe2Style = UITheme.IsPoE2()
 	if self.otherDragSource and not self.CanDragToValue then
 		SetDrawColor(0.2, 0.6, 0.2)
+	elseif poe2Style then
+		UITheme.SetBorderColor(self.hasFocus and "hover" or "normal")
 	elseif self.hasFocus then
 		SetDrawColor(1, 1, 1)
 	else
@@ -202,6 +205,8 @@ function ListClass:Draw(viewPort, noTooltip)
 	DrawImage(nil, x, y, width, height)
 	if self.otherDragSource and not self.CanDragToValue then
 		SetDrawColor(0, 0.05, 0)
+	elseif poe2Style then
+		UITheme.SetFillColor("field")
 	else
 		SetDrawColor(0, 0, 0)
 	end
@@ -264,7 +269,9 @@ function ListClass:Draw(viewPort, noTooltip)
 				end
 				DrawImage(nil, colOffset, lineY + 1, not self.scroll and colWidth - 4 or colWidth, rowHeight - 2)
 			elseif value == self.selValue or value == ttValue then
-				if self.hasFocus and value == self.selValue then
+				if poe2Style then
+					UITheme.SetBorderColor((self.hasFocus and value == self.selValue) and "active" or (value == ttValue and "hover") or "normal")
+				elseif self.hasFocus and value == self.selValue then
 					SetDrawColor(1, 1, 1)
 				elseif value == ttValue then
 					SetDrawColor(0.8, 0.8, 0.8)
@@ -274,6 +281,8 @@ function ListClass:Draw(viewPort, noTooltip)
 				DrawImage(nil, colOffset, lineY, not self.scroll and colWidth - 4 or colWidth, rowHeight)
 				if self.otherDragSource and self.CanDragToValue and self:CanDragToValue(index, value, self.otherDragSource) then
 					SetDrawColor(0, 0.2, 0)
+				elseif poe2Style then
+					UITheme.SetFillColor(value == self.selValue and "active" or "hover")
 				else
 					SetDrawColor(0.15, 0.15, 0.15)
 				end
@@ -294,7 +303,10 @@ function ListClass:Draw(viewPort, noTooltip)
 		end
 		if self.colLabels then
 			local mOver = relX >= colOffset and relX <= colOffset + colWidth and relY >= 0 and relY <= 18
-			if mOver and self:GetColumnProperty(column, "sortable") then
+			if poe2Style then
+				local hover = mOver and self:GetColumnProperty(column, "sortable")
+				UITheme.DrawBox(colOffset, 1, colWidth, 18, hover and "hover" or "normal", hover and "hover" or "normal")
+			elseif mOver and self:GetColumnProperty(column, "sortable") then
 				SetDrawColor(1, 1, 1)
 				DrawImage(nil, colOffset, 1, colWidth, 18)
 				SetDrawColor(0.33, 0.33, 0.33)
@@ -307,7 +319,7 @@ function ListClass:Draw(viewPort, noTooltip)
 			end
 			local label = self:GetColumnProperty(column, "label")
 			if label and #label > 0 then
-				SetDrawColor(1, 1, 1)
+				UITheme.SetTextColor(poe2Style and "title" or "normal")
 				DrawString(colOffset + colWidth/2, 4, "CENTER_X", 12, "VAR", label)
 			end
 		end

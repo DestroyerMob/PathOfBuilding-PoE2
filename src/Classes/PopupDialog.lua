@@ -5,6 +5,9 @@
 --
 local m_floor = math.floor
 
+-- Height of the Path of Exile 2 style title bar drawn above a dialog
+local POPUP_TITLE_HEIGHT = 28
+
 ---@class PopupDialog: ControlHost, Control
 local PopupDialogClass = newClass("PopupDialog", "ControlHost", "Control")
 
@@ -15,7 +18,8 @@ function PopupDialogClass:PopupDialog(width, height, title, controls, enterContr
 		return m_floor((main.screenW - width) / 2)
 	end
 	self.y = function()
-		return m_floor((main.screenH - height) / 2)
+		-- Leave room for the title bar above the dialog
+		return m_floor((main.screenH - height) / 2) + (UITheme.IsPoE2() and m_floor(POPUP_TITLE_HEIGHT / 2) or 0)
 	end
 	self.title = title
 	self.controls = controls
@@ -43,21 +47,15 @@ end
 function PopupDialogClass:Draw(viewPort)
 	local x, y = self:GetPos()
 	local width, height = self:GetSize()
-	-- Draw dialog background
-	SetDrawColor(0.8, 0.8, 0.8)
-	DrawImage(nil, x, y, width, height)
-	SetDrawColor(0.1, 0.1, 0.1)
-	DrawImage(nil, x + 2, y + 2, width - 4, height - 4)
-	-- Draw dialog title box
+	-- Draw the window frame. In the Path of Exile 2 style the title bar sits on top of the dialog,
+	-- so the controls laid out inside it keep their places.
 	local title = self:GetProperty("title")
-	local titleWidth = DrawStringWidth(16, "VAR", title)
-	local titleX = x + m_floor((width - titleWidth - 8) / 2)
+	if UITheme.IsPoE2() then
+		UITheme.DrawWindow(x, y - POPUP_TITLE_HEIGHT, width, height + POPUP_TITLE_HEIGHT, title, POPUP_TITLE_HEIGHT)
+	else
+		UITheme.DrawWindow(x, y, width, height, title)
+	end
 	SetDrawColor(1, 1, 1)
-	DrawImage(nil, titleX, y - 10, titleWidth + 8, 24)
-	SetDrawColor(0, 0, 0)
-	DrawImage(nil, titleX + 2, y - 8, titleWidth + 4, 20)
-	SetDrawColor(1, 1, 1)
-	DrawString(titleX + 4, y - 7, "LEFT", 16, "VAR", title)
 	if self.scrollBarFunc then
 		self.scrollBarFunc()
 	end

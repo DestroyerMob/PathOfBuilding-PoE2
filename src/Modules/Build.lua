@@ -110,33 +110,59 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 	self.maxWeaponSets = self.acts[self.maxActs].questPoints
 
 	wipeTable(self.controls)
+	-- Forget the focus from the last build, or its old text box would keep swallowing key presses
+	self.selControl = nil
 
 	local miscTooltip = new("Tooltip"):Tooltip()
 
 	-- Controls: top bar, left side
 	self.anchorTopBarLeft = new("Control"):Control(nil, { 4, 4, 0, 20 })
-	self.controls.back = new("ButtonControl"):ButtonControl({ "LEFT", self.anchorTopBarLeft, "RIGHT" }, { 0, 0, 60, 20 }, "<< Back", function()
-		if self.unsaved then
-			self:OpenSavePopup("LIST")
-		else
-			self:CloseBuild()
-		end
+	-- Like Path of Exile 2's Escape menu: one button (or Esc) opens a menu holding Save As, the less used tabs,
+	-- Options, Help and Close Build, so the top bar only keeps what is used all the time
+	self.controls.menu = new("ButtonControl"):ButtonControl({ "LEFT", self.anchorTopBarLeft, "RIGHT" }, { 0, 0, 60, 20 }, "Menu", function()
+		self:OpenBuildMenu()
 	end)
-	self.controls.save = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.back, "RIGHT" }, { 8, 0, 50, 20 }, "Save", function()
+	self.controls.menu.tooltipText = "Open the build menu (Esc)\nSave As, Import/Export, Notes, Party, Compare,\nkeyboard shortcuts, Options, Help and Close Build."
+	self.controls.save = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.menu, "RIGHT" }, { 8, 0, 50, 20 }, "Save", function()
 		self:SaveDBFile()
 	end)
 	self.controls.save.enabled = function()
 		return not self.dbFileName or self.unsaved
 	end
-	self.controls.saveAs = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.save, "RIGHT" }, { 8, 0, 70, 20 }, "Save As", function()
-		self:OpenSaveAsPopup()
+	self.controls.save.tooltipText = "Save this build (Ctrl+S)"
+	-- Weapon set swap, shown on every tab like the weapon set indicator in game (X swaps, as in Path of Exile 2)
+	self.controls.weaponSet1 = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.save, "RIGHT" }, { 16, 0, 22, 20 }, "I", function()
+		self:SetWeaponSet(1)
 	end)
-	self.controls.saveAs.enabled = function()
-		return self.dbFileName
+	self.controls.weaponSet2 = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.weaponSet1, "RIGHT" }, { 2, 0, 22, 20 }, "II", function()
+		self:SetWeaponSet(2)
+	end)
+	for set = 1, 2 do
+		local button = self.controls["weaponSet"..set]
+		button.locked = function()
+			return self:GetWeaponSet() == set
+		end
+		button.tooltipText = "Use weapon set "..(set == 1 and "I" or "II").." (press X to swap weapon sets)"
 	end
 
+	-- Buttons for the side panels, lit while the panel is open
+	self.controls.characterPanel = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.weaponSet2, "RIGHT" }, { 16, 0, 76, 20 }, "Character", function()
+		self.characterWindow:Toggle()
+	end)
+	self.controls.characterPanel.locked = function()
+		return self.characterWindow and self.characterWindow:IsOpen()
+	end
+	self.controls.characterPanel.tooltipText = "Show or hide the Character panel (C)\nAttributes, life, defences and damage at a glance."
+	self.controls.inventoryPanel = new("ButtonControl"):ButtonControl({ "LEFT", self.controls.characterPanel, "RIGHT" }, { 4, 0, 76, 20 }, "Inventory", function()
+		self.inventoryWindow:Toggle()
+	end)
+	self.controls.inventoryPanel.locked = function()
+		return self.inventoryWindow and self.inventoryWindow:IsOpen()
+	end
+	self.controls.inventoryPanel.tooltipText = "Show or hide the Inventory panel (I)\nYour equipped items; click one to edit it."
+
 	-- The build's name sits at the top of the side bar, in the same place whatever the window size
-	self.controls.buildName = new("Control"):Control({ "LEFT", self.controls.saveAs, "RIGHT" }, { -196, 32, 0, 20 })
+	self.controls.buildName = new("Control"):Control({ "TOPLEFT", self.anchorTopBarLeft, "TOPLEFT" }, { 0, 32, 0, 20 })
 	self.controls.buildName.width = function(control)
 		local limit = 203
 		local bnw = DrawStringWidth(16, "VAR", self.buildName)
@@ -339,10 +365,10 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 	local tabGap = 4
 	local tabRows = {
 		{
-			{ name = "modeTree", label = "Tree", mode = "TREE", tooltip = "Passive tree (Ctrl+1)" },
-			{ name = "modeSkills", label = "Skills", mode = "SKILLS", tooltip = "Skill gems and supports (Ctrl+2)" },
-			{ name = "modeItems", label = "Items", mode = "ITEMS", tooltip = "Equipment, flasks and jewels (Ctrl+3)" },
-			{ name = "modeCalcs", label = "Calcs", mode = "CALCS", tooltip = "Detailed calculations (Ctrl+4)" },
+			{ name = "modeTree", label = "Tree", mode = "TREE", tooltip = "Passive tree (P or Ctrl+1)" },
+			{ name = "modeSkills", label = "Skills", mode = "SKILLS", tooltip = "Skill gems and supports (G or Ctrl+2)" },
+			{ name = "modeItems", label = "Items", mode = "ITEMS", tooltip = "Equipment, flasks and jewels (Ctrl+3)\nPress I for the Inventory panel." },
+			{ name = "modeCalcs", label = "Calcs", mode = "CALCS", tooltip = "Detailed calculations (Ctrl+4)\nPress C for the Character panel." },
 			{ name = "modeConfig", label = "Config", mode = "CONFIG", tooltip = "Configuration: enemy, buffs and conditions (Ctrl+5)" },
 		},
 		{
@@ -579,6 +605,11 @@ function buildMode:Init(dbFileName, buildName, buildXML, convertBuild, importLin
 	self.compareTab = new("CompareTab"):CompareTab(self)
 	-- Used for pinned calculation panes
 	self.overlayPanes = { }
+
+	-- Path of Exile 2 style side panels: Character (C) slides in from the left, Inventory (I) from the right
+	self.characterWindow = new("CharacterWindow"):CharacterWindow(self)
+	self.inventoryWindow = new("InventoryWindow"):InventoryWindow(self)
+	self.sideWindows = { self.characterWindow, self.inventoryWindow }
 
 	-- Load sections from the build file
 	self.savers = {
@@ -1181,6 +1212,239 @@ function buildMode:CloseBuild()
 	main:SetMode("LIST", self.dbFileName and self.buildName, self.dbFileSubPath)
 end
 
+-- Closes the build, asking to save first if there are unsaved changes
+function buildMode:RequestCloseBuild()
+	if self.unsaved then
+		self:OpenSavePopup("LIST")
+	else
+		self:CloseBuild()
+	end
+end
+
+local tabsByViewMode = {
+	IMPORT = "importTab", NOTES = "notesTab", PARTY = "partyTab", CONFIG = "configTab", TREE = "treeTab",
+	SKILLS = "skillsTab", ITEMS = "itemsTab", CALCS = "calcsTab", COMPARE = "compareTab",
+}
+
+function buildMode:GetActiveTab()
+	return self[tabsByViewMode[self.viewMode] or ""]
+end
+
+function buildMode:SetViewMode(viewMode)
+	self.viewMode = viewMode
+	if viewMode == "IMPORT" then
+		self.importTab:RefreshAuthStatus()
+	end
+end
+
+-- Returns true when a key press should go to the focused control rather than be a shortcut:
+-- typing in a text box, an open dropdown, or a list that is being searched by typing
+function buildMode:IsTextInputFocused()
+	local function check(host, depth)
+		local sel = host and host.selControl
+		if not sel or depth > 5 then
+			return false
+		end
+		if sel.buf ~= nil or sel.dropped or (sel.IsSearchActive and sel:IsSearchActive()) then
+			return true
+		end
+		return check(sel, depth + 1)
+	end
+	return check(self, 1) or check(self:GetActiveTab(), 1)
+end
+
+function buildMode:GetWeaponSet()
+	local itemSet = self.itemsTab and self.itemsTab.activeItemSet
+	return itemSet and itemSet.useSecondWeaponSet and 2 or 1
+end
+
+function buildMode:SetWeaponSet(set)
+	local itemSet = self.itemsTab.activeItemSet
+	local useSecond = set == 2
+	if itemSet and (itemSet.useSecondWeaponSet or false) ~= useSecond then
+		itemSet.useSecondWeaponSet = useSecond
+		self.itemsTab:AddUndoState()
+		self.buildFlag = true
+	end
+end
+
+-- Path of Exile 2's default panel keys: P and G open tabs, C and I toggle the side panels
+local gameKeyViewModes = { p = "TREE", g = "SKILLS" }
+local gameKeyWindows = { c = "characterWindow", i = "inventoryWindow" }
+
+function buildMode:AnySideWindowOpen()
+	for _, window in ipairs(self.sideWindows or { }) do
+		if window:IsOpen() then
+			return true
+		end
+	end
+	return false
+end
+
+function buildMode:CloseSideWindows()
+	for _, window in ipairs(self.sideWindows or { }) do
+		window:Close()
+	end
+end
+
+function buildMode:IsMouseOverSideWindow(viewPort)
+	for _, window in ipairs(self.sideWindows or { }) do
+		if window:IsMouseOverWindow(viewPort) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Acts on a panel key once it is let go
+function buildMode:ActivateGameKey(key)
+	if gameKeyViewModes[key] then
+		self:SetViewMode(gameKeyViewModes[key])
+	elseif gameKeyWindows[key] then
+		self[gameKeyWindows[key]]:Toggle()
+	end
+end
+
+-- Handles the single key shortcuts borrowed from Path of Exile 2. Returns true if the key was used.
+function buildMode:HandleGameKey(key)
+	if main.popups[1] or IsKeyDown("CTRL") or self:IsTextInputFocused() then
+		return false
+	end
+	local viewMode = gameKeyViewModes[key]
+	if viewMode or gameKeyWindows[key] then
+		-- Leave the key alone on its own tab, so P still toggles the tree's heat map
+		if viewMode and self.viewMode == viewMode then
+			return false
+		end
+		-- The tab changes when the key is let go, and not at all if the mouse is clicked while it is held,
+		-- so holding I (or S, D) and clicking an attribute node on the tree still picks the attribute
+		self.armedGameKey = key
+		return true
+	elseif key == "x" then
+		self:SetWeaponSet(self:GetWeaponSet() == 1 and 2 or 1)
+		return true
+	elseif key == "ESCAPE" then
+		-- As in game, Esc first closes any open panels, then opens the menu
+		if self:AnySideWindowOpen() then
+			self:CloseSideWindows()
+		else
+			self:OpenBuildMenu()
+		end
+		return true
+	end
+	return false
+end
+
+-- The build menu, laid out like Path of Exile 2's Escape menu: one column of buttons, grouped, with each one's shortcut
+function buildMode:OpenBuildMenu()
+	local function closeThen(func)
+		return function()
+			main:ClosePopup()
+			func()
+		end
+	end
+	local entries = {
+		{ id = "resume", label = "Resume", key = "Esc", func = function() main:ClosePopup() end },
+		{ },
+		{ id = "save", label = "Save", key = "Ctrl+S", func = closeThen(function() self:SaveDBFile() end),
+			enabled = function() return not self.dbFileName or self.unsaved end },
+		{ id = "saveAs", label = "Save As...", func = closeThen(function() self:OpenSaveAsPopup() end),
+			enabled = function() return self.dbFileName end },
+		{ id = "importExport", label = "Import / Export", key = "Ctrl+I", func = closeThen(function() self:SetViewMode("IMPORT") end) },
+		{ },
+		{ id = "notes", label = "Notes", key = "Ctrl+6", func = closeThen(function() self:SetViewMode("NOTES") end) },
+		{ id = "party", label = "Party", key = "Ctrl+7", func = closeThen(function() self:SetViewMode("PARTY") end) },
+		{ id = "compare", label = "Compare", key = "Ctrl+8", func = closeThen(function() self:SetViewMode("COMPARE") end) },
+		{ },
+		{ id = "shortcuts", label = "Keyboard Shortcuts", func = closeThen(function() self:OpenShortcutsPopup() end) },
+		{ id = "options", label = "Options", func = closeThen(function() main:OpenOptionsPopup() end) },
+		{ id = "help", label = "Help", key = "F1", func = closeThen(function() main:OpenAboutPopup(self.viewMode:lower().." tab") end) },
+		{ },
+		{ id = "close", label = "Close Build", key = "Ctrl+W", func = closeThen(function() self:RequestCloseBuild() end) },
+	}
+	local width, buttonWidth, buttonHeight = 300, 260, 24
+	local controls = { }
+	local y = 20
+	for _, entry in ipairs(entries) do
+		if entry.id then
+			local button = new("ButtonControl"):ButtonControl(nil, { 0, y, buttonWidth, buttonHeight }, "", entry.func)
+			if entry.enabled then
+				button.enabled = entry.enabled
+			end
+			button.menuLabel = entry.label
+			button.menuKey = entry.key
+			local baseDraw = button.Draw
+			button.Draw = function(control, viewPort, noTooltip)
+				baseDraw(control, viewPort, noTooltip)
+				local x, cy = control:GetPos()
+				local colour = control:IsEnabled() and "^7" or "^8"
+				DrawString(x + 12, cy + 4, "LEFT", 16, "VAR", colour..control.menuLabel)
+				if control.menuKey then
+					DrawString(x + buttonWidth - 12, cy + 4, "RIGHT_X", 14, "VAR", "^8"..control.menuKey)
+				end
+			end
+			controls[entry.id] = button
+			y = y + buttonHeight + 4
+		else
+			y = y + 10
+		end
+	end
+	return main:OpenPopup(width, y + 16, "Menu", controls, nil, nil, "resume")
+end
+
+-- Every keyboard shortcut on the build screen, grouped
+function buildMode:GetShortcutList()
+	return {
+		{ heading = "Panels (Path of Exile 2 keys)" },
+		{ "P", "Passive tree" },
+		{ "G", "Skill gems" },
+		{ "C", "Character panel (stats at a glance)" },
+		{ "I", "Inventory panel (equipped items)" },
+		{ "X", "Swap weapon set" },
+		{ "Esc", "Close open panels, or open / close the build menu" },
+		{ heading = "Build" },
+		{ "Ctrl+S", "Save" },
+		{ "Ctrl+W / Mouse 4", "Close build" },
+		{ "Ctrl+I", "Import / Export" },
+		{ "Ctrl+1 ... Ctrl+8", "Tree, Skills, Items, Calcs, Config, Notes, Party, Compare" },
+		{ "Ctrl+Z / Ctrl+Y", "Undo / Redo" },
+		{ "Ctrl+F", "Search the current tab" },
+		{ "F1", "Help for the current tab" },
+		{ heading = "Tooltips" },
+		{ "Hold Alt (Option)", "Keep the tooltip open" },
+		{ "Click the pin", "Keep it on screen as a window you can drag" },
+		{ heading = "Passive tree" },
+		{ "P", "Toggle the heat map (while on the tree)" },
+		{ "Ctrl+M", "Manage passive trees" },
+		{ "Up / Down", "Previous / next passive tree" },
+		{ heading = "Skills and items" },
+		{ "Ctrl+V", "Paste a skill or item copied in game" },
+		{ "E", "Edit the hovered equipped item" },
+		{ "Ctrl+D", "Show stat differences in tooltips" },
+	}
+end
+
+function buildMode:OpenShortcutsPopup()
+	local controls = { }
+	local y = 16
+	local keyColumn = 170
+	for index, entry in ipairs(self:GetShortcutList()) do
+		if entry.heading then
+			y = y + (index > 1 and 8 or 0)
+			controls["heading"..index] = new("LabelControl"):LabelControl({ "TOPLEFT", nil, "TOPLEFT" }, { 16, y, 0, 16 }, colorCodes.TIP..entry.heading)
+			y = y + 20
+		else
+			controls["key"..index] = new("LabelControl"):LabelControl({ "TOPLEFT", nil, "TOPLEFT" }, { 24, y, 0, 14 }, "^7"..entry[1])
+			controls["action"..index] = new("LabelControl"):LabelControl({ "TOPLEFT", nil, "TOPLEFT" }, { 24 + keyColumn, y, 0, 14 }, "^8"..entry[2])
+			y = y + 17
+		end
+	end
+	controls.close = new("ButtonControl"):ButtonControl(nil, { 0, y + 10, 90, 20 }, "Close", function()
+		main:ClosePopup()
+	end)
+	return main:OpenPopup(560, y + 44, "Keyboard Shortcuts", controls, "close", nil, "close")
+end
+
 function buildMode:Load(xml, fileName)
 	self.targetVersion = xml.attrib.targetVersion or legacyTargetVersion
 	if xml.attrib.viewMode then
@@ -1341,12 +1605,11 @@ function buildMode:OnFrame(inputEvents)
 
 	for id, event in ipairs(inputEvents) do
 		if event.type == "KeyDown" then
+			if event.key:match("BUTTON") then
+				self.armedGameKey = nil
+			end
 			if event.key == "MOUSE4" then
-				if self.unsaved then
-					self:OpenSavePopup("LIST")
-				else
-					self:CloseBuild()
-				end
+				self:RequestCloseBuild()
 		elseif IsKeyDown("CTRL") then
 				if event.key == "i" then
 						self.viewMode = "IMPORT"
@@ -1355,11 +1618,7 @@ function buildMode:OnFrame(inputEvents)
 					self:SaveDBFile()
 					inputEvents[id] = nil
 				elseif event.key == "w" then
-					if self.unsaved then
-						self:OpenSavePopup("LIST")
-					else
-						self:CloseBuild()
-					end
+					self:RequestCloseBuild()
 				elseif event.key == "1" then
 					self.viewMode = "TREE"
 				elseif event.key == "2" then
@@ -1377,10 +1636,23 @@ function buildMode:OnFrame(inputEvents)
 				elseif event.key == "8" then
 					self.viewMode = "COMPARE"
 				end
+			elseif not IsKeyDown("ALT") and self:HandleGameKey(event.key) then
+				inputEvents[id] = nil
+			end
+		elseif event.type == "KeyUp" and self.armedGameKey and event.key == self.armedGameKey then
+			self.armedGameKey = nil
+			if not main.popups[1] then
+				self:ActivateGameKey(event.key)
 			end
 		elseif event.type == "KeyUp" and event.key == "LEFTBUTTON" and self.controls.pointDisplay:IsMouseInBounds() then
 			self.spec.allocMode = (self.spec.allocMode + 1) % 3
 		end
+	end
+
+	-- Side panels take the mouse events that land on them
+	local sideViewPort = self:GetSideWindowViewPort()
+	for _, window in ipairs(self.sideWindows) do
+		window:ProcessInput(inputEvents, sideViewPort)
 	end
 
 	-- Consume mouse events for overlay panes before normal input processing
@@ -1471,6 +1743,54 @@ function buildMode:OnFrame(inputEvents)
 		width = main.screenW - sideBarWidth,
 		height = main.screenH - 32
 	}
+	-- The passive tree makes room for open side panels, so it stays centred in the space left;
+	-- other tabs keep their layout and the panels sit over them
+	if self.viewMode == "TREE" then
+		local leftCover = self.characterWindow:GetCoveredWidth(sideViewPort)
+		local rightCover = self.inventoryWindow:GetCoveredWidth(sideViewPort)
+		tabViewPort.x = tabViewPort.x + leftCover
+		tabViewPort.width = m_max(100, tabViewPort.width - leftCover - rightCover)
+	end
+	-- While the mouse is over a side panel, the tab underneath shouldn't react to it (hover tooltips and highlights)
+	local hideCursor = self:IsMouseOverSideWindow(sideViewPort)
+	local realGetCursorPos = GetCursorPos
+	if hideCursor then
+		GetCursorPos = function()
+			return -10000, -10000
+		end
+	end
+	local ok, err = xpcall(function()
+		self:DrawActiveTab(tabViewPort, inputEvents)
+	end, debug.traceback)
+	GetCursorPos = realGetCursorPos
+	if not ok then
+		error(err, 0)
+	end
+
+	-- Draw overlay panes on top of all tab content (last = topmost)
+	for _, pane in ipairs(self.overlayPanes) do
+		if pane.isOverlay then
+			pane:DrawOverlay(main.viewPort, inputEvents)
+		end
+	end
+
+	-- Side panels, under the top bar and side bar so they slide out from beneath them
+	SetDrawLayer(4)
+	for _, window in ipairs(self.sideWindows) do
+		window:Draw(sideViewPort)
+	end
+	SetDrawLayer(0)
+
+	self:DrawChrome(sideBarWidth)
+end
+
+-- The area the side panels slide over: the tab area, below the top bar and right of the side bar
+function buildMode:GetSideWindowViewPort()
+	local sideBarWidth = 312
+	return { x = sideBarWidth, y = 32, width = main.screenW - sideBarWidth, height = main.screenH - 32 }
+end
+
+function buildMode:DrawActiveTab(tabViewPort, inputEvents)
 	if self.viewMode == "IMPORT" then
 		self.importTab:Draw(tabViewPort, inputEvents)
 	elseif self.viewMode == "NOTES" then
@@ -1490,30 +1810,30 @@ function buildMode:OnFrame(inputEvents)
 	elseif self.viewMode == "COMPARE" then
 		self.compareTab:Draw(tabViewPort, inputEvents)
 	end
+end
 
-	-- Draw overlay panes on top of all tab content (last = topmost)
-	for _, pane in ipairs(self.overlayPanes) do
-		if pane.isOverlay then
-			pane:DrawOverlay(main.viewPort, inputEvents)
-		end
-	end
-
+-- Top bar, side bar and the controls on them
+function buildMode:DrawChrome(sideBarWidth)
 	self.unsaved = self.modFlag or self.notesTab.modFlag or self.partyTab.modFlag or self.configTab.modFlag or self.treeTab.modFlag or self.treeTab.searchFlag or self.spec.modFlag or self.skillsTab.modFlag or self.itemsTab.modFlag or self.calcsTab.modFlag
 
 	SetDrawLayer(5)
 
-	-- Draw top bar background
-	SetDrawColor(0.2, 0.2, 0.2)
-	DrawImage(nil, 0, 0, main.screenW, 28)
-	SetDrawColor(0.85, 0.85, 0.85)
-	DrawImage(nil, 0, 28, main.screenW, 4)
-	DrawImage(nil, main.screenW/2 - 2, 0, 4, 28)
+	if UITheme.IsPoE2() then
+		self:DrawThemedChrome(sideBarWidth)
+	else
+		-- Draw top bar background
+		SetDrawColor(0.2, 0.2, 0.2)
+		DrawImage(nil, 0, 0, main.screenW, 28)
+		SetDrawColor(0.85, 0.85, 0.85)
+		DrawImage(nil, 0, 28, main.screenW, 4)
+		DrawImage(nil, main.screenW/2 - 2, 0, 4, 28)
 
-	-- Draw side bar background
-	SetDrawColor(0.1, 0.1, 0.1)
-	DrawImage(nil, 0, 32, sideBarWidth - 4, main.screenH - 32)
-	SetDrawColor(0.85, 0.85, 0.85)
-	DrawImage(nil, sideBarWidth - 4, 32, 4, main.screenH - 32)
+		-- Draw side bar background
+		SetDrawColor(0.1, 0.1, 0.1)
+		DrawImage(nil, 0, 32, sideBarWidth - 4, main.screenH - 32)
+		SetDrawColor(0.85, 0.85, 0.85)
+		DrawImage(nil, sideBarWidth - 4, 32, 4, main.screenH - 32)
+	end
 
 
 	local hovered = self.controls.statBox and self.controls.statBox.hoveredLine
@@ -1522,6 +1842,41 @@ function buildMode:OnFrame(inputEvents)
 	if self.controls.breakdown.pinned and self.breakdownInputs and not self.selControl then
 		self:SelectControl(self.controls.breakdown)
 	end
+end
+
+-- Path of Exile 2 style top bar and side bar: a carved bar with a gold trim, and a dark panel edged in bronze
+function buildMode:DrawThemedChrome(sideBarWidth)
+	local pal = UITheme.Palette()
+	local win = pal.window
+	local screenW, screenH = main.screenW, main.screenH
+	-- Top bar: gradient from warm brown to near black
+	local bands = 7
+	for i = 0, bands - 1 do
+		local t = i / (bands - 1)
+		local top, bottom = win.headerTop, win.headerBottom
+		SetDrawColor(top[1] + (bottom[1] - top[1]) * t, top[2] + (bottom[2] - top[2]) * t, top[3] + (bottom[3] - top[3]) * t)
+		DrawImage(nil, 0, m_floor(i * 28 / bands), screenW, m_floor((i + 1) * 28 / bands) - m_floor(i * 28 / bands))
+	end
+	SetDrawColor(win.outer[1], win.outer[2], win.outer[3])
+	DrawImage(nil, 0, 28, screenW, 4)
+	SetDrawColor(win.trim[1], win.trim[2], win.trim[3])
+	DrawImage(nil, 0, 29, screenW, 1)
+	-- Centre divider: a short gold rule with a diamond, instead of a thick bar
+	SetDrawColor(win.trim[1], win.trim[2], win.trim[3], 0.6)
+	DrawImage(nil, screenW / 2, 5, 1, 18)
+	SetDrawColor(win.ornament[1], win.ornament[2], win.ornament[3])
+	UITheme.DrawDiamond(screenW / 2 + 0.5, 29.5, 4)
+
+	-- Side bar panel
+	SetDrawColor(win.fill[1], win.fill[2], win.fill[3])
+	DrawImage(nil, 0, 32, sideBarWidth - 4, screenH - 32)
+	SetDrawColor(win.outer[1], win.outer[2], win.outer[3])
+	DrawImage(nil, sideBarWidth - 4, 32, 4, screenH - 32)
+	SetDrawColor(win.trim[1], win.trim[2], win.trim[3])
+	DrawImage(nil, sideBarWidth - 3, 32, 1, screenH - 32)
+	SetDrawColor(0, 0, 0, 0.45)
+	DrawImage(nil, sideBarWidth, 32, 3, screenH - 32)
+	SetDrawColor(1, 1, 1)
 end
 
 function buildMode:SetDisplayStat(hovered, pin)

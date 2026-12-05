@@ -16,6 +16,7 @@ local m_pi = math.pi
 
 LoadModule("GameVersions")
 LoadModule("Modules/Common")
+LoadModule("Modules/UITheme")
 LoadModule("Modules/CalcFormat")
 LoadModule("Modules/Data")
 LoadModule("Modules/ModTools")
@@ -115,6 +116,7 @@ function main:Init()
 	self.notSupportedTooltipText = " ^8(Not supported in PoB yet)"
 	--self.showPublicBuilds = true
 	self.showFlavourText = true
+	self.classicUI = false
 	self.showAnimations = true
 	self.showAllItemAffixes = true
 	self.disableScrollControlInteraction = false
@@ -698,6 +700,9 @@ function main:LoadSettings(ignoreBuild)
 				if node.attrib.showFlavourText then
 					self.showFlavourText = node.attrib.showFlavourText == "true"
 				end
+				if node.attrib.classicUI then
+					self.classicUI = node.attrib.classicUI == "true"
+				end
 				if node.attrib.showAnimations then
 					self.showAnimations = node.attrib.showAnimations == "true"
 				end
@@ -840,6 +845,7 @@ function main:SaveSettings()
 		disableDevAutoSave = tostring(self.disableDevAutoSave),
 		--showPublicBuilds = tostring(self.showPublicBuilds),
 		showFlavourText = tostring(self.showFlavourText),
+		classicUI = tostring(self.classicUI),
 		showAnimations = tostring(self.showAnimations),
 		showAllItemAffixes = tostring(self.showAllItemAffixes),
 		disableScrollControlInteraction = tostring(self.disableScrollControlInteraction),
@@ -925,6 +931,7 @@ function main:OpenOptionsPopup(savedState)
 		invertSliderScrollDirection = self.invertSliderScrollDirection,
 		disableDevAutoSave = self.disableDevAutoSave,
 		showFlavourText = self.showFlavourText,
+		classicUI = self.classicUI,
 		showAnimations = self.showAnimations,
 		showAllItemAffixes = self.showAllItemAffixes,
 		disableScrollControlInteraction = self.disableScrollControlInteraction,
@@ -1091,6 +1098,12 @@ function main:OpenOptionsPopup(savedState)
 	controls.showFlavourText.tooltipText = "If updating while inside a build, please re-load the build after saving."
 
 	nextRow()
+	controls.classicUI = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Classic interface style:", function(state)
+		self.classicUI = state
+	end)
+	controls.classicUI.tooltipText = "Off: buttons, boxes and windows are drawn in the Path of Exile 2 style.\nOn: the original grey Path of Building look."
+
+	nextRow()
 	controls.showAnimations = new("CheckBoxControl"):CheckBoxControl({ "TOPLEFT", controls.sectionAnchor, "TOPLEFT" }, { currentX + defaultLabelPlacementX, currentY, 20 }, "^7Show Animations:", function(state)
 		self.showAnimations = state
 	end)
@@ -1220,6 +1233,7 @@ function main:OpenOptionsPopup(savedState)
 	controls.titlebarName.state = self.showTitlebarName
 	--controls.showPublicBuilds.state = self.showPublicBuilds
 	controls.showFlavourText.state = self.showFlavourText
+	controls.classicUI.state = self.classicUI
 	controls.showAnimations.state = self.showAnimations
 	controls.showAllItemAffixes.state = self.showAllItemAffixes
 	controls.disableScrollControlInteraction.state = self.disableScrollControlInteraction
@@ -1282,6 +1296,7 @@ function main:OpenOptionsPopup(savedState)
 		self.disableDevAutoSave = savedState.disableDevAutoSave
 		self.showPublicBuilds = savedState.showPublicBuilds
 		self.showFlavourText = savedState.showFlavourText
+		self.classicUI = savedState.classicUI
 		self.showAnimations = savedState.showAnimations
 		self.showAllItemAffixes = savedState.showAllItemAffixes
 		self.disableScrollControlInteraction = savedState.disableScrollControlInteraction
@@ -1516,8 +1531,7 @@ end
 
 function main:DrawBackground(viewPort)
 	SetDrawLayer(nil, -100)
-	SetDrawColor(8 / 255, 12 / 255, 17 / 255)
-	DrawImage(nil, viewPort.x, viewPort.y, viewPort.width, viewPort.height)
+	UITheme.DrawBackground(viewPort.x, viewPort.y, viewPort.width, viewPort.height)
 	SetDrawColor(1, 1, 1, 1)
 	SetDrawLayer(nil, 0)
 end

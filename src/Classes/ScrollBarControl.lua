@@ -151,6 +151,10 @@ function ScrollBarClass:Draw()
 			self.holdPauseTime = GetTime()
 		end
 	end
+	if UITheme.IsPoE2() then
+		self:DrawThemed(x, y, width, height, dir, enabled, mOverComp)
+		return
+	end
 	-- Draw up/left button background
 	if not enabled then
 		SetDrawColor(0.33, 0.33, 0.33)
@@ -252,6 +256,47 @@ function ScrollBarClass:Draw()
 			DrawImage(nil, x + height + knobPos + 1, y + 2, self.knobDim - 2, height - 4)
 		else
 			DrawImage(nil, x + 2, y + width + knobPos + 1, width - 4, self.knobDim - 2)
+		end
+	end
+end
+
+-- Path of Exile 2 style: a dark sunken track with a raised bronze knob and arrow buttons
+function ScrollBarClass:DrawThemed(x, y, width, height, dir, enabled, mOverComp)
+	local horizontal = dir == "HORIZONTAL"
+	local button = horizontal and height or width
+	local function arrowButton(bx, by, comp, arrowDir)
+		local hover = enabled and mOverComp == comp
+		UITheme.DrawBox(bx, by, button, button, not enabled and "disabled" or (hover and "hover") or "normal", not enabled and "disabled" or (hover and "hover") or "normal")
+		UITheme.SetBorderColor(not enabled and "disabled" or (hover and "active") or "hover")
+		main:DrawArrow(bx + button / 2, by + button / 2, button / 2, button / 2, arrowDir)
+	end
+	arrowButton(x, y, "UP", horizontal and "LEFT" or "UP")
+	if horizontal then
+		arrowButton(x + width - height, y, "DOWN", "RIGHT")
+	else
+		arrowButton(x, y + height - width, "DOWN", "DOWN")
+	end
+	-- Track
+	local trackHover = self.dragging or mOverComp == "KNOB" or mOverComp == "SLIDEUP" or mOverComp == "SLIDEDOWN"
+	UITheme.SetBorderColor(not enabled and "disabled" or (trackHover and "hover") or "normal")
+	if horizontal then
+		DrawImage(nil, x + height, y, width - height * 2, height)
+		UITheme.SetFillColor("field")
+		DrawImage(nil, x + height, y + 1, width - height * 2, height - 2)
+	else
+		DrawImage(nil, x, y + width, width, height - width * 2)
+		UITheme.SetFillColor("field")
+		DrawImage(nil, x + 1, y + width, width - 2, height - width * 2)
+	end
+	-- Knob
+	if enabled then
+		local knobHover = self.dragging or mOverComp == "KNOB"
+		local knobPos = self:GetKnobPosForOffset()
+		local state = knobHover and "hover" or "normal"
+		if horizontal then
+			UITheme.DrawBox(x + height + knobPos + 1, y + 2, self.knobDim - 2, height - 4, knobHover and "active" or "hover", state)
+		else
+			UITheme.DrawBox(x + 2, y + width + knobPos + 1, width - 4, self.knobDim - 2, knobHover and "active" or "hover", state)
 		end
 	end
 end
